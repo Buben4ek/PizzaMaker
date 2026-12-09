@@ -1,3 +1,20 @@
-import controller
+import os
+import sys
 
-controller.run_robot()
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(ROOT_DIR)
+
+from model.database import PizzaDatabase
+from view.console_view import ConsoleView
+from controller.pizza_controller import PizzaController
+
+
+def main():
+    db = PizzaDatabase(data_dir=os.path.join(ROOT_DIR, "data"))
+    view = ConsoleView()
+    controller = PizzaController(db, view)
+    controller.run()
+
+
+if __name__ == "__main__":
+    main()
