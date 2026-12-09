@@ -1,66 +1,89 @@
-import time
-from idlelib.config_key import AVAILABLE_KEYS
-
-robot_state = {
-    "status": "Ожидает заказ",
-    "temperature": 22,
-    "ingredients": {
-        "Тесто":5,
-        "Соус":5,
-        "Сыр":5,
-        "Пеперони":4
-    },
-    "current_pizza":[],
-    "orders_completed": 0,
-}
+import json
+import os
+import asyncio
+from datetime import datetime
 
 
-AVAILABLE_TOPPINGS = ["Сыр", "Пеперони"]
+class PizzaDatabase:
+    def __init__(self, data_dir="data"):
+        self.data_dir = data_dir
+        os.makedirs(self.data_dir, exist_ok=True)
+        self.ingredients_file = os.path.join(self.data_dir, "ingredients.json")
+        self.orders_file = os.path.join(self.data_dir, "orders.json")
+        self.create_default_files()
 
-def get_status():
-    return robot_state.copy()
+    def create_default_files(self):
+        if not os.path.exists(self.ingredients_file):
+            default_items = [
+                {"id": 1, "name": "Тонкое тесто (30 см)", "category": "основа", "price": 250, "available": True},
+                {"id": 2, "name": "Пышное тесто (35 см)", "category": "основа", "price": 320, "available": True},
+                {"id": 3, "name": "Томатный соус", "category": "соус", "price": 60, "available": True},
+                {"id": 4, "name": "Сливочный соус", "category": "соус", "price": 75, "available": True},
+                {"id": 5, "name": "Сыр Моцарелла", "category": "начинка", "price": 110, "available": True},
+                {"id": 6, "name": "Пепперони", "category": "начинка", "price": 130, "available": True},
+                {"id": 7, "name": "Шампиньоны", "category": "начинка", "price": 80, "available": True},
+                {"id": 8, "name": "Куриное филе", "category": "начинка", "price": 120, "available": True},
+            ]
+            self.save_json(self.ingredients_file, default_items)
 
-def check_ingredients():
-    inv = robot_state["ingredients"]
-    return inv["Тесто"] > 0 and inv["Соус"] > 0
+        if not os.path.exists(self.orders_file):
+            self.save_json(self.orders_file, [])
 
-def start_pizza():
-    if not check_ingredients():
-        return False, "Недостаточно ингридиентов"
+    def load_json(self, path):
+        with open(path, "r", encoding="utf-8") as file:
+            return json.load(file)
 
-    robot_state["ingredients"]["Тесто"] -= 1
-    robot_state["ingredients"]["Соус"] -= 1
-    robot_state["current_pizza"] = ["основа из теста", "Соус"]
-    robot_state["status"] = "Раскатываю тесто и нанесение соуса"
-    return True, "Основа для пиццы готова."
+    def save_json(self, path, data):
+        with open(path, "w", encoding="utf-8") as file:
+            json.dump(data, file, ensure_ascii=False, indent=4)
 
-def add_topping(topping):
-    if topping not in AVAILABLE_TOPPINGS:
-        return False, f"Ингридиент {topping} не поддерживается"
-    if robot_state["ingredients"].get(topping, 0) <= 0:
-        return False, f"Закончился ингридиент: {topping}"
-    robot_state["ingredients"][topping] -= 1
-    robot_state["current_pizza"].append(topping)
-    robot_state["status"] = f"Добавление: {topping}"
-    return True, f"Добавлено: {topping}"
+    # Генератор: отдает доступные ингредиенты по категории
+    def get_ingredients_gen(self, category=None):
+        for item in self.load_json(self.ingredients_file):
+            if not item["available"]:
+                continue
+            if category and item["category"] != category:
+                continue
+            yield item
 
-def bake_pizza():
-    if not robot_state["current_pizza"]:
-        return False, "В печи пусто, сначала собери пиццу"
-    robot_state["status"] = "Разогрев печи и выпекания..."
-    robot_state["temperature"] = 250
-    time.sleep(2)
+    def get_all_ingredients(self):
+        return self.load_json(self.ingredients_file)
 
-    finished_pizza = list(robot_state["current_pizza"])
-    robot_state["current_pizza"] = []
-    robot_state["temperature"] = 22
-    robot_state["status"] = "Ожидает заказ"
-    robot_state["orders_completed"] += 1
+    def add_ingredient(self, name, category, price):
+        items = self.get_all_ingredients()
+        items.append({"id": len(items) + 1, "name": name, "category": category, "price": price, "available": True})
+        self.save_json(self.ingredients_file, items)
 
-    return True, finished_pizza
+    def toggle_ingredient(self, item_id):
+        items = self.get_all_ingredients()
+        for item in items:
+            if item["id"] == item_id:
+                item["available"] = not item["available"]
+                self.save_json(self.ingredients_file, items)
+                return True
+        return False
 
-def restock_ingredients():
-    for item in robot_state["ingredients"]:
-        robot_state['ingredients'][item] = 5
-    robot_state["status"] = "Запасы пополнены "
-    return "Все ингредиенты до 5 единиц"
+    # Генератор: потоковое чтение истории заказов из JSON
+    def get_orders_gen(self):
+        for order in self.load_json(self.orders_file):
+            yield order
+
+    # Асинхронная функция: сохраняет заказ в JSON и печатает чек в файл
+    async def create_order_async(self, customer, pizza_items, total_price):
+        await asyncio.sleep(0.8)
+        orders = self.load_json(self.orders_file)
+        order = {
+            "id": len(orders) + 1,
+            "customer": customer,
+            "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "items": [i["name"] for i in pizza_items],
+            "total": total_price
+        }
+        orders.append(order)
+        self.save_json(self.orders_file, orders)
+
+        receipt_path = os.path.join(self.data_dir, f"receipt_{order['id']}.txt")
+        with open(receipt_path, "w", encoding="utf-8") as f:
+            f.write(f"ЧЕК №{order['id']} | Клиент: {customer} | Итого: {total_price} руб.\n")
+            f.write("Состав: " + ", ".join(order["items"]) + "\n")
+        return order, receipt_path
