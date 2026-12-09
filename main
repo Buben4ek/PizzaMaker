@@ -2,7 +2,8 @@ import os
 import sys
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.append(ROOT_DIR)
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
 
 from model.database import PizzaDatabase
 from view.console_view import ConsoleView
@@ -10,7 +11,8 @@ from controller.pizza_controller import PizzaController
 
 
 def main():
-    db = PizzaDatabase(data_dir=os.path.join(ROOT_DIR, "data"))
+    data_path = os.path.join(ROOT_DIR, "data")
+    db = PizzaDatabase(data_dir=data_path)
     view = ConsoleView()
     controller = PizzaController(db, view)
     controller.run()
