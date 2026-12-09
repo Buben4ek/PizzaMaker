@@ -1,55 +1,118 @@
-import model
-import view
+import asyncio
+import base64
 
-def handle_make_pizza():
-    # готовим основу
-    success, msg = model.start_pizza()
-    if not success:
-        view.show_error(msg)
-        return
-    view.show_message(msg)
-    # выбираем и добавляем начинки
-    chosen_toppings = view.ask_toppings(model.AVAILABLE_TOPPINGS)
-    for topping in chosen_toppings:
-        if topping:
-            ok, top_msg = model.add_topping(topping)
-            if ok:
-                view.show_message(top_msg)
+
+class PizzaController:
+    def __init__(self, db, view):
+        self.db = db
+        self.view = view
+        self.current_pizza = []
+        # Пароль "1234", зашифрованный через base64 -> "MTIzNA=="
+        self.admin_password_b64 = "MTIzNA=="
+
+    def check_password(self, raw_password):
+        encoded = base64.b64encode(raw_password.encode("utf-8")).decode("utf-8")
+        return encoded == self.admin_password_b64
+
+    def total_price(self):
+        return sum(item["price"] for item in self.current_pizza)
+
+    def run(self):
+        while True:
+            choice = self.view.show_main_menu()
+            if choice == "1":
+                self.client_flow()
+            elif choice == "2":
+                self.admin_login()
+            elif choice == "0":
+                self.view.show_message("До свидания!")
+                break
             else:
-                view.show_error(top_msg)
+                self.view.show_message("Неверный пункт меню.")
 
-    # выпекание
-    view.show_message("Отправляем пиццу в печь ... ")
-    baked, res = model.bake_pizza()
-    if baked:
-        view.show_finished_pizza(res)
-    else:
-        view.show_error(res)
+    def client_flow(self):
+        while True:
+            choice = self.view.show_client_menu(self.current_pizza, self.total_price())
+            if choice == "1":
+                self.pick_single("основа", "ВЫБОР ОСНОВЫ")
+            elif choice == "2":
+                self.pick_single("соус", "ВЫБОР СОУСА")
+            elif choice == "3":
+                self.add_topping()
+            elif choice == "4":
+                if self.current_pizza:
+                    removed = self.current_pizza.pop()
+                    self.view.show_message(f"Удалено: {removed['name']}")
+                else:
+                    self.view.show_message("Пицца и так пуста.")
+            elif choice == "5":
+                self.checkout()
+            elif choice == "0":
+                break
+            else:
+                self.view.show_message("Неверная команда.")
 
+    def pick_single(self, category, title):
+        items = self.view.show_ingredients(self.db.get_ingredients_gen(category), title)
+        item_id = self.view.ask_number("Введите ID: ")
+        for item in items:
+            if item["id"] == item_id:
+                self.current_pizza = [i for i in self.current_pizza if i["category"] != category]
+                self.current_pizza.append(item)
+                self.view.show_message(f"Выбрано: {item['name']}")
+                return
+        self.view.show_message("Ингредиент не найден.")
 
-def handle_show_status():
-    current_state = model.get_status()
-    view.show_status(current_state)
+    def add_topping(self):
+        items = self.view.show_ingredients(self.db.get_ingredients_gen("начинка"), "ВЫБОР НАЧИНКИ")
+        item_id = self.view.ask_number("Введите ID начинки: ")
+        for item in items:
+            if item["id"] == item_id:
+                self.current_pizza.append(item)
+                self.view.show_message(f"Добавлено: {item['name']}")
+                return
+        self.view.show_message("Начинка не найдена.")
 
+    def checkout(self):
+        if not any(i["category"] == "основа" for i in self.current_pizza):
+            self.view.show_message("Сначала выберите основу (тесто)!")
+            return
+        name = self.view.ask_text("Ваше имя: ") or "Гость"
+        price = self.total_price()
+        self.view.show_message("Отправляем заказ на кухню...")
+        order, receipt_path = asyncio.run(self.db.create_order_async(name, self.current_pizza, price))
+        self.view.show_message(f"Заказ №{order['id']} готов! Сумма: {price} руб. Чек: {receipt_path}")
+        self.current_pizza.clear()
 
-def handle_restock():
-    mgs = model.restock_ingredients()
-    view.show_message(mgs)
+    def admin_login(self):
+        password = self.view.ask_text("Введите пароль администратора (1234): ")
+        if not self.check_password(password):
+            self.view.show_message("Неверный пароль!")
+            return
+        self.admin_flow()
 
-def run_robot():
-    view.show_welcome()
-    choice = view.ask_menu_choice()
-
-    while True:
-        if choice == "1":
-            handle_make_pizza()
-        elif choice == "2":
-            handle_show_status()
-        elif choice == "3":
-            handle_restock()
-        elif choice == "0":
-            view.show_message("Выключение системы")
-            break
-
-        else:
-            view.show_error("Неизвестная команда")
+    def admin_flow(self):
+        while True:
+            choice = self.view.show_admin_menu()
+            if choice == "1":
+                self.view.show_ingredients(self.db.get_all_ingredients(), "ВСЕ ИНГРЕДИЕНТЫ")
+            elif choice == "2":
+                name = self.view.ask_text("Название: ")
+                cat = self.view.ask_text("Категория (основа/соус/начинка): ").lower()
+                price = self.view.ask_number("Цена: ")
+                if name and cat in ("основа", "соус", "начинка") and price is not None:
+                    self.db.add_ingredient(name, cat, price)
+                    self.view.show_message("Ингредиент добавлен!")
+                else:
+                    self.view.show_message("Ошибка ввода данных.")
+            elif choice == "3":
+                self.view.show_ingredients(self.db.get_all_ingredients())
+                item_id = self.view.ask_number("ID ингредиента: ")
+                if item_id and self.db.toggle_ingredient(item_id):
+                    self.view.show_message("Статус обновлен!")
+                else:
+                    self.view.show_message("ID не найден.")
+            elif choice == "4":
+                self.view.show_orders(self.db.get_orders_gen())
+            elif choice == "0":
+                break
