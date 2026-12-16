@@ -1,31 +1,35 @@
 class View:
     def menu_glavnoe(self):
-        print("\n1 - Меню | 2 - Заказать пиццу | 3 - Своя пицца | 4 - Админка | 0 - Выход")
+        print("\n1 - Меню | 2 - Заказать пиццу | 3 - Собрать свою пиццу | 4 - Админка | 0 - Выход")
         return input("Выбор: ")
 
     def menu_admin(self):
-        print("\n1 - Добавить/изменить пиццу | 2 - Удалить пиццу")
-        print("3 - Добавить/изменить топпинг | 4 - Удалить топпинг")
-        print("5 - Последние 5 заказов | 0 - Назад")
+        print("\n1 - Добавить/изменить цену пиццы | 2 - Удалить пиццу")
+        print("3 - Добавить/изменить цену топпинга | 4 - Удалить топпинг")
+        print("5 - Добавить/изменить цену теста | 6 - Последние 5 заказов | 0 - Назад")
         return input("Выбор: ")
 
     def pokazat_spisok(self, zagolovok, slovar):
         print(f"\n{zagolovok}:")
-        for i, (k, v) in enumerate(slovar.items(), 1):
-            print(f"{i}. {k} - {v} руб.")
+        n = 1
+        for k, v in slovar.items():
+            print(f"{n}. {k} - {v} руб.")
+            n += 1
 
     def pokazat_zakazy(self, zakazy):
         print("\nПоследние 5 заказов:")
         if not zakazy:
             print("Заказов пока нет")
             return
-        for i, z in enumerate(zakazy[-5:], 1):
+        n = 1
+        for z in zakazy[-5:]:
             d = ", ".join(z["dops"]) if z["dops"] else "без добавок"
-            print(f"{i}. {z['pizza']} ({d}) - {z['cena']} руб.")
+            print(f"{n}. {z['pizza']} ({d}) - {z['cena']} руб.")
+            n += 1
 
     def vvod_chisla(self, text):
         while True:
             x = input(text)
             if x.isdigit():
                 return int(x)
-            print("Введите число!")
+            print("Нужно ввести число!")
