@@ -1,47 +1,92 @@
-class PizzaView:
-    def show_main_menu(self):
-        print("\n=== ПИЦЦЕРИЯ 'PYTHON PIZZA' ===")
-        print("1. Посмотреть меню и топпинги")
-        print("2. Собрать и заказать пиццу")
-        print("3. Админ-панель")
-        print("0. Выход")
-        return input("Выберите пункт: ")
+class View:
+    def glavnoe_menu(self):
+        print("\nПиццерия")
+        print("1 - Меню")
+        print("2 - Заказать готовую пиццу")
+        print("3 - Собрать свою пиццу")
+        print("4 - Админка")
+        print("0 - Выход")
+        return input("Выбор: ")
 
-    def show_catalog(self, menu, toppings):
-        print("\n--- НАШИ ПИЦЦЫ ---")
-        if not menu:
-            print("Пицц пока нет :(")
+    def pokazat_menu(self, menu, testo, dops):
+        print("\nГотовые пиццы:")
+        if len(menu) == 0:
+            print("Пусто")
         else:
-            for i, (name, price) in enumerate(menu.items(), 1):
-                print(f"{i}. {name} — {price} руб.")
+            n = 1
+            for k in menu:
+                print(f"{n}. {k} - {menu[k]} руб.")
+                n += 1
 
-        print("\n--- ДОП. ТОППИНГИ ---")
-        if not toppings:
-            print("Топпингов пока нет")
+        print("\nВиды теста (для своей пиццы):")
+        n = 1
+        for k in testo:
+            print(f"{n}. {k} - {testo[k]} руб.")
+            n += 1
+
+        print("\nТоппинги:")
+        if len(dops) == 0:
+            print("Пусто")
         else:
-            for i, (name, price) in enumerate(toppings.items(), 1):
-                print(f"{i}. {name} — {price} руб.")
+            n = 1
+            for k in dops:
+                print(f"{n}. {k} - {dops[k]} руб.")
+                n += 1
 
-    def show_admin_menu(self):
-        print("\n=== АДМИН-ПАНЕЛЬ ===")
-        print("1. Добавить новую пиццу")
-        print("2. Удалить пиццу")
-        print("3. Изменить цену пиццы")
-        print("4. Добавить новый топпинг")
-        print("5. Удалить топпинг")
-        print("6. Изменить цену топпинга")
-        print("0. Назад в главное меню")
-        return input("Действие админа: ")
+    def admin_menu(self):
+        print("\nАдмин панель")
+        print("1 - Добавить пиццу")
+        print("2 - Удалить пиццу")
+        print("3 - Изменить цену пиццы")
+        print("4 - Добавить топпинг")
+        print("5 - Удалить топпинг")
+        print("6 - Изменить цену топпинга")
+        print("7 - Все заказы")
+        print("8 - Последние 5 заказов")
+        print("0 - Назад")
+        return input("Выбор: ")
 
-    def get_input(self, text):
+    def pokazat_zakazy(self, zakazy):
+        print("\nИстория заказов:")
+        if len(zakazy) == 0:
+            print("Заказов нет")
+            return
+        summa = 0
+        n = 1
+        for z in zakazy:
+            if len(z["dops"]) > 0:
+                d_str = ", ".join(z["dops"])
+            else:
+                d_str = "без добавок"
+            print(f"{n}. {z['pizza']} ({d_str}) - {z['cena']} руб.")
+            summa += z["cena"]
+            n += 1
+        print("Всего заработано:", summa, "руб.")
+
+    def pokazat_poslednie_5(self, zakazy):
+        print("\nПоследние 5 заказов:")
+        if len(zakazy) == 0:
+            print("Заказов пока нет")
+            return
+        poslednie = zakazy[-5:]
+        n = 1
+        for z in poslednie:
+            if len(z["dops"]) > 0:
+                d_str = ", ".join(z["dops"])
+            else:
+                d_str = "без добавок"
+            print(f"{n}. {z['pizza']} ({d_str}) - {z['cena']} руб.")
+            n += 1
+
+    def vvod_teksta(self, text):
         return input(text)
 
-    def get_int_input(self, text):
+    def vvod_chisla(self, text):
         while True:
-            val = input(text)
-            if val.isdigit():
-                return int(val)
-            print("Ошибка! Нужно ввести целое число.")
+            x = input(text)
+            if x.isdigit():
+                return int(x)
+            print("Надо ввести число!")
 
-    def show_message(self, msg):
+    def text(self, msg):
         print(msg)
