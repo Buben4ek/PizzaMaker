@@ -1,89 +1,80 @@
-import json
-import os
 import asyncio
-from datetime import datetime
+import base64
 
 
-class PizzaDatabase:
-    def __init__(self, data_dir="data"):
-        self.data_dir = data_dir
-        os.makedirs(self.data_dir, exist_ok=True)
-        self.ingredients_file = os.path.join(self.data_dir, "ingredients.json")
-        self.orders_file = os.path.join(self.data_dir, "orders.json")
-        self.create_default_files()
+class PizzaModel:
+    def __init__(self):
+        # Пароль 'admin123' в base64
+        self.secret_pass = "YWRtaW4xMjM="
 
-    def create_default_files(self):
-        if not os.path.exists(self.ingredients_file):
-            default_items = [
-                {"id": 1, "name": "Тонкое тесто (30 см)", "category": "основа", "price": 250, "available": True},
-                {"id": 2, "name": "Пышное тесто (35 см)", "category": "основа", "price": 320, "available": True},
-                {"id": 3, "name": "Томатный соус", "category": "соус", "price": 60, "available": True},
-                {"id": 4, "name": "Сливочный соус", "category": "соус", "price": 75, "available": True},
-                {"id": 5, "name": "Сыр Моцарелла", "category": "начинка", "price": 110, "available": True},
-                {"id": 6, "name": "Пепперони", "category": "начинка", "price": 130, "available": True},
-                {"id": 7, "name": "Шампиньоны", "category": "начинка", "price": 80, "available": True},
-                {"id": 8, "name": "Куриное филе", "category": "начинка", "price": 120, "available": True},
-            ]
-            self.save_json(self.ingredients_file, default_items)
+        self.menu = {
+            "Маргарита": 450,
+            "Пепперони": 550,
+            "Четыре сыра": 620,
+            "Гавайская": 500
+        }
 
-        if not os.path.exists(self.orders_file):
-            self.save_json(self.orders_file, [])
+        self.toppings = {
+            "Двойной сыр": 80,
+            "Грибы": 60,
+            "Халапеньо": 50,
+            "Бекон": 90
+        }
 
-    def load_json(self, path):
-        with open(path, "r", encoding="utf-8") as file:
-            return json.load(file)
+        self.orders_history = []
 
-    def save_json(self, path, data):
-        with open(path, "w", encoding="utf-8") as file:
-            json.dump(data, file, ensure_ascii=False, indent=4)
+    def check_admin_password(self, user_input):
+        # Кодируем ввод пользователя в base64 и сравниваем
+        encoded_bytes = base64.b64encode(user_input.encode("utf-8"))
+        encoded_str = encoded_bytes.decode("utf-8")
+        return encoded_str == self.secret_pass
 
-    # Генератор: отдает доступные ингредиенты по категории
-    def get_ingredients_gen(self, category=None):
-        for item in self.load_json(self.ingredients_file):
-            if not item["available"]:
-                continue
-            if category and item["category"] != category:
-                continue
-            yield item
+    # Генератор для пошаговой сборки пиццы
+    def pizza_steps_generator(self, pizza_name, chosen_toppings):
+        yield f"Раскатываем тесто для пиццы '{pizza_name}'..."
+        yield "Наносим фирменный томатный соус..."
+        yield "Посыпаем моцареллой..."
+        for top in chosen_toppings:
+            yield f"Добавляем топпинг: {top}..."
+        yield "Отправляем в печь!"
 
-    def get_all_ingredients(self):
-        return self.load_json(self.ingredients_file)
+    # Асинхронная функция выпечки
+    async def bake_pizza_async(self, pizza_name, chosen_toppings):
+        for step in self.pizza_steps_generator(pizza_name, chosen_toppings):
+            print(f"  [Кухня] {step}")
+            await asyncio.sleep(0.7)
 
-    def add_ingredient(self, name, category, price):
-        items = self.get_all_ingredients()
-        items.append({"id": len(items) + 1, "name": name, "category": category, "price": price, "available": True})
-        self.save_json(self.ingredients_file, items)
+        print("  [Печь] Выпекаем пиццу (подождите 2 секунды)...")
+        await asyncio.sleep(2)
+        print(f"  [Готово] Пицца '{pizza_name}' с пылу с жару!")
 
-    def toggle_ingredient(self, item_id):
-        items = self.get_all_ingredients()
-        for item in items:
-            if item["id"] == item_id:
-                item["available"] = not item["available"]
-                self.save_json(self.ingredients_file, items)
-                return True
+    # Методы для админки
+    def add_pizza(self, name, price):
+        self.menu[name] = price
+
+    def remove_pizza(self, name):
+        if name in self.menu:
+            del self.menu[name]
+            return True
         return False
 
-    # Генератор: потоковое чтение истории заказов из JSON
-    def get_orders_gen(self):
-        for order in self.load_json(self.orders_file):
-            yield order
+    def change_pizza_price(self, name, new_price):
+        if name in self.menu:
+            self.menu[name] = new_price
+            return True
+        return False
 
-    # Асинхронная функция: сохраняет заказ в JSON и печатает чек в файл
-    async def create_order_async(self, customer, pizza_items, total_price):
-        await asyncio.sleep(0.8)
-        orders = self.load_json(self.orders_file)
-        order = {
-            "id": len(orders) + 1,
-            "customer": customer,
-            "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
-            "items": [i["name"] for i in pizza_items],
-            "total": total_price
-        }
-        orders.append(order)
-        self.save_json(self.orders_file, orders)
+    def add_topping(self, name, price):
+        self.toppings[name] = price
 
-        receipt_path = os.path.join(self.data_dir, f"receipt_{order['id']}.txt")
-        with open(receipt_path, "w", encoding="utf-8") as f:
-            f.write(f"ЧЕК №{order['id']} | Клиент: {customer} | Итого: {total_price} руб.\n")
-            f.write("Состав: " + ", ".join(order["items"]) + "\n")
-        return order, receipt_path
+    def remove_topping(self, name):
+        if name in self.toppings:
+            del self.toppings[name]
+            return True
+        return False
+
+    def change_topping_price(self, name, new_price):
+        if name in self.toppings:
+            self.toppings[name] = new_price
+            return True
+        return False
