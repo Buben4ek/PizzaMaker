@@ -5,180 +5,77 @@ class Controller:
 
     async def start(self):
         while True:
-            v = self.view.glavnoe_menu()
-
+            v = self.view.menu_glavnoe()
             if v == "1":
-                self.view.pokazat_menu(self.model.menu, self.model.testo, self.model.dops)
-
+                self.view.pokazat_spisok("Пиццы", self.model.data["menu"])
+                self.view.pokazat_spisok("Тесто", self.model.data["testo"])
+                self.view.pokazat_spisok("Топпинги", self.model.data["dops"])
             elif v == "2":
-                await self.zakaz()
-
+                await self.zakaz_gotovoy()
             elif v == "3":
-                await self.svoya_pizza()
-
+                await self.zakaz_svoey()
             elif v == "4":
                 self.adminka()
-
             elif v == "0":
-                self.view.text("Пока!")
                 break
-            else:
-                self.view.text("Неверный ввод")
 
-    async def zakaz(self):
-        if len(self.model.menu) == 0:
-            self.view.text("В меню ничего нет")
-            return
+    def vibrat_iz_slovarya(self, zagolovok, slovar):
+        if not slovar:
+            return None
+        self.view.pokazat_spisok(zagolovok, slovar)
+        klyuchi = list(slovar.keys())
+        n = self.view.vvod_chisla("Номер: ")
+        if 1 <= n <= len(klyuchi):
+            return klyuchi[n - 1]
+        print("Неверный номер")
+        return None
 
-        spisok_pizz = list(self.model.menu.keys())
-        self.view.text("\nВыберите пиццу:")
-        for i in range(len(spisok_pizz)):
-            nazv = spisok_pizz[i]
-            print(f"{i + 1}. {nazv} ({self.model.menu[nazv]} руб.)")
-
-        num = self.view.vvod_chisla("Номер: ")
-        if num < 1 or num > len(spisok_pizz):
-            self.view.text("Нет такого номера")
-            return
-
-        vibrannaya_pizza = spisok_pizz[num - 1]
-        itogo = self.model.menu[vibrannaya_pizza]
-        vibrannie_dops = self.vibrat_dops(obyazatelno=False)
-
-        for d in vibrannie_dops:
-            itogo += self.model.dops[d]
-
-        self.view.text("\nВаш заказ: " + vibrannaya_pizza)
-        if len(vibrannie_dops) > 0:
-            self.view.text("Топпинги: " + ", ".join(vibrannie_dops))
-        self.view.text(f"К оплате: {itogo} руб.\n")
-
-        await self.model.pechka(vibrannaya_pizza, vibrannie_dops, itogo)
-
-    async def svoya_pizza(self):
-        self.view.text("\nСборка своей пиццы")
-        self.view.text("Шаг 1. Выберите обязательное тесто:")
-
-        spisok_testa = list(self.model.testo.keys())
-        for i in range(len(spisok_testa)):
-            t_nazv = spisok_testa[i]
-            print(f"{i + 1}. {t_nazv} ({self.model.testo[t_nazv]} руб.)")
-
+    def sobrat_dops(self, obyazatelno=False):
+        vibrano = []
         while True:
-            t_num = self.view.vvod_chisla("Номер теста: ")
-            if t_num >= 1 and t_num <= len(spisok_testa):
-                vibrannoe_testo = spisok_testa[t_num - 1]
-                break
-            self.view.text("Нет такого номера, выберите тесто!")
+            if not (obyazatelno and not vibrano):
+                if input("Добавить топпинг? (да/нет): ").lower() != "да":
+                    break
+            dop = self.vibrat_iz_slovarya("Топпинги", self.model.data["dops"])
+            if dop:
+                vibrano.append(dop)
+                print("Добавлено:", dop)
+        return vibrano
 
-        itogo = self.model.testo[vibrannoe_testo]
-        self.view.text("Выбрано тесто: " + vibrannoe_testo)
+    async def zakaz_gotovoy(self):
+        pizza = self.vibrat_iz_slovarya("Выберите пиццу", self.model.data["menu"])
+        if not pizza:
+            return
+        dops = self.sobrat_dops()
+        cena = self.model.data["menu"][pizza] + sum(self.model.data["dops"][d] for d in dops)
+        print(f"\nЗаказ: {pizza} | К оплате: {cena} руб.")
+        await self.model.pechka(pizza, dops, cena)
 
-        self.view.text("\nШаг 2. Выберите топпинги для начинки:")
-        vibrannie_dops = self.vibrat_dops(obyazatelno=True)
-
-        for d in vibrannie_dops:
-            itogo += self.model.dops[d]
-
-        svoe_nazvanie = self.view.vvod_teksta("\nПридумайте название для вашей пиццы: ")
-        if svoe_nazvanie.strip() == "":
-            svoe_nazvanie = "Своя пицца"
-
-        self.view.text("\nВаш заказ: " + svoe_nazvanie)
-        self.view.text("Тесто: " + vibrannoe_testo)
-        self.view.text("Топпинги: " + ", ".join(vibrannie_dops))
-        self.view.text(f"К оплате: {itogo} руб.\n")
-
-        await self.model.pechka(svoe_nazvanie, vibrannie_dops, itogo, vibrannoe_testo)
-
-    def vibrat_dops(self, obyazatelno):
-        vibrannie_dops = []
-        spisok_dopov = list(self.model.dops.keys())
-        if len(spisok_dopov) == 0:
-            return vibrannie_dops
-
-        while True:
-            if obyazatelno and len(vibrannie_dops) == 0:
-                otvet = "да"
-            else:
-                otvet = self.view.vvod_teksta("Добавить топпинг? (да/нет): ").lower()
-
-            if otvet != "да":
-                break
-
-            for i in range(len(spisok_dopov)):
-                d_nazv = spisok_dopov[i]
-                print(f"{i + 1}. {d_nazv} (+{self.model.dops[d_nazv]} руб.)")
-
-            d_num = self.view.vvod_chisla("Номер топпинга: ")
-            if d_num >= 1 and d_num <= len(spisok_dopov):
-                d_name = spisok_dopov[d_num - 1]
-                vibrannie_dops.append(d_name)
-                self.view.text("Добавлено: " + d_name)
-            else:
-                self.view.text("Нет такого номера")
-
-        return vibrannie_dops
+    async def zakaz_svoey(self):
+        testo = None
+        while not testo:
+            testo = self.vibrat_iz_slovarya("Шаг 1. Выберите обязательное тесто", self.model.data["testo"])
+        dops = self.sobrat_dops(obyazatelno=True)
+        nazv = input("Название вашей пиццы: ").strip() or "Своя пицца"
+        cena = self.model.data["testo"][testo] + sum(self.model.data["dops"][d] for d in dops)
+        print(f"\nЗаказ: {nazv} ({testo}) | К оплате: {cena} руб.")
+        await self.model.pechka(nazv, dops, cena, testo)
 
     def adminka(self):
-        p = self.view.vvod_teksta("Пароль: ")
-        if not self.model.proverka_parolya(p):
-            self.view.text("Неверный пароль!")
+        if not self.model.proverka_parolya(input("Пароль: ")):
+            print("Неверный пароль!")
             return
-
-        self.view.text("Вход выполнен")
         while True:
-            deystvie = self.view.admin_menu()
-
-            if deystvie == "1":
-                nazv = self.view.vvod_teksta("Название пиццы: ")
-                cena = self.view.vvod_chisla("Цена: ")
-                self.model.add_pizza(nazv, cena)
-                self.view.text("Добавлено")
-
-            elif deystvie == "2":
-                nazv = self.view.vvod_teksta("Какую пиццу удалить: ")
-                if self.model.del_pizza(nazv):
-                    self.view.text("Удалено")
-                else:
-                    self.view.text("Не найдено")
-
-            elif deystvie == "3":
-                nazv = self.view.vvod_teksta("Название пиццы: ")
-                cena = self.view.vvod_chisla("Новая цена: ")
-                if self.model.new_cena_pizza(nazv, cena):
-                    self.view.text("Цена изменена")
-                else:
-                    self.view.text("Не найдено")
-
-            elif deystvie == "4":
-                nazv = self.view.vvod_teksta("Название топпинга: ")
-                cena = self.view.vvod_chisla("Цена: ")
-                self.model.add_dop(nazv, cena)
-                self.view.text("Добавлено")
-
-            elif deystvie == "5":
-                nazv = self.view.vvod_teksta("Какой топпинг удалить: ")
-                if self.model.del_dop(nazv):
-                    self.view.text("Удалено")
-                else:
-                    self.view.text("Не найдено")
-
-            elif deystvie == "6":
-                nazv = self.view.vvod_teksta("Название топпинга: ")
-                cena = self.view.vvod_chisla("Новая цена: ")
-                if self.model.new_cena_dop(nazv, cena):
-                    self.view.text("Цена изменена")
-                else:
-                    self.view.text("Не найдено")
-
-            elif deystvie == "7":
-                self.view.pokazat_zakazy(self.model.zakazy)
-
-            elif deystvie == "8":
-                self.view.pokazat_poslednie_5(self.model.zakazy)
-
-            elif deystvie == "0":
+            v = self.view.menu_admin()
+            if v == "1":
+                self.model.izmenit_bazu("menu", input("Пицца: "), self.view.vvod_chisla("Цена: "))
+            elif v == "2":
+                print("Удалено" if self.model.izmenit_bazu("menu", input("Удалить пиццу: ")) else "Не найдено")
+            elif v == "3":
+                self.model.izmenit_bazu("dops", input("Топпинг: "), self.view.vvod_chisla("Цена: "))
+            elif v == "4":
+                print("Удалено" if self.model.izmenit_bazu("dops", input("Удалить топпинг: ")) else "Не найдено")
+            elif v == "5":
+                self.view.pokazat_zakazy(self.model.data["zakazy"])
+            elif v == "0":
                 break
-            else:
-                self.view.text("Нет такого пункта")
