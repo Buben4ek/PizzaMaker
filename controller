@@ -7,19 +7,19 @@ class Controller:
         while True:
             v = self.view.menu_glavnoe()
             if v == "1":
-                self.view.pokazat_spisok("Пиццы", self.model.data["menu"])
+                self.view.pokazat_spisok("Готовые пиццы", self.model.data["menu"])
                 self.view.pokazat_spisok("Тесто", self.model.data["testo"])
                 self.view.pokazat_spisok("Топпинги", self.model.data["dops"])
             elif v == "2":
                 await self.zakaz_gotovoy()
             elif v == "3":
-                await self.zakaz_svoey()
+                await self.svoya_pizza()
             elif v == "4":
                 self.adminka()
             elif v == "0":
                 break
 
-    def vibrat_iz_slovarya(self, zagolovok, slovar):
+    def vibrat_punkt(self, zagolovok, slovar):
         if not slovar:
             return None
         self.view.pokazat_spisok(zagolovok, slovar)
@@ -30,35 +30,47 @@ class Controller:
         print("Неверный номер")
         return None
 
-    def sobrat_dops(self, obyazatelno=False):
+    def vibrat_dops(self, obyazatelno=False):
         vibrano = []
         while True:
             if not (obyazatelno and not vibrano):
                 if input("Добавить топпинг? (да/нет): ").lower() != "да":
                     break
-            dop = self.vibrat_iz_slovarya("Топпинги", self.model.data["dops"])
+            dop = self.vibrat_punkt("Топпинги", self.model.data["dops"])
             if dop:
                 vibrano.append(dop)
                 print("Добавлено:", dop)
         return vibrano
 
     async def zakaz_gotovoy(self):
-        pizza = self.vibrat_iz_slovarya("Выберите пиццу", self.model.data["menu"])
+        pizza = self.vibrat_punkt("Выберите пиццу", self.model.data["menu"])
         if not pizza:
             return
-        dops = self.sobrat_dops()
-        cena = self.model.data["menu"][pizza] + sum(self.model.data["dops"][d] for d in dops)
-        print(f"\nЗаказ: {pizza} | К оплате: {cena} руб.")
+        dops = self.vibrat_dops()
+        cena = self.model.data["menu"][pizza]
+        for d in dops:
+            cena += self.model.data["dops"][d]
+        print(f"\nВаш заказ: {pizza} | Итого: {cena} руб.")
         await self.model.pechka(pizza, dops, cena)
 
-    async def zakaz_svoey(self):
+    async def svoya_pizza(self):
+        print("\n--- Сборка своей пиццы ---")
         testo = None
         while not testo:
-            testo = self.vibrat_iz_slovarya("Шаг 1. Выберите обязательное тесто", self.model.data["testo"])
-        dops = self.sobrat_dops(obyazatelno=True)
-        nazv = input("Название вашей пиццы: ").strip() or "Своя пицца"
-        cena = self.model.data["testo"][testo] + sum(self.model.data["dops"][d] for d in dops)
-        print(f"\nЗаказ: {nazv} ({testo}) | К оплате: {cena} руб.")
+            testo = self.vibrat_punkt("Шаг 1. Выберите тесто", self.model.data["testo"])
+
+        print("\nШаг 2. Выберите топпинги:")
+        dops = self.vibrat_dops(obyazatelno=True)
+
+        nazv = input("Придумайте название пиццы: ").strip()
+        if not nazv:
+            nazv = "Своя пицца"
+
+        cena = self.model.data["testo"][testo]
+        for d in dops:
+            cena += self.model.data["dops"][d]
+
+        print(f"\nВаш заказ: {nazv} ({testo}) | Топпинги: {', '.join(dops)} | Итого: {cena} руб.")
         await self.model.pechka(nazv, dops, cena, testo)
 
     def adminka(self):
@@ -68,14 +80,16 @@ class Controller:
         while True:
             v = self.view.menu_admin()
             if v == "1":
-                self.model.izmenit_bazu("menu", input("Пицца: "), self.view.vvod_chisla("Цена: "))
+                self.model.izmenit("menu", input("Название пиццы: "), self.view.vvod_chisla("Цена: "))
             elif v == "2":
-                print("Удалено" if self.model.izmenit_bazu("menu", input("Удалить пиццу: ")) else "Не найдено")
+                print("Удалено" if self.model.izmenit("menu", input("Удалить пиццу: ")) else "Не найдено")
             elif v == "3":
-                self.model.izmenit_bazu("dops", input("Топпинг: "), self.view.vvod_chisla("Цена: "))
+                self.model.izmenit("dops", input("Название топпинга: "), self.view.vvod_chisla("Цена: "))
             elif v == "4":
-                print("Удалено" if self.model.izmenit_bazu("dops", input("Удалить топпинг: ")) else "Не найдено")
+                print("Удалено" if self.model.izmenit("dops", input("Удалить топпинг: ")) else "Не найдено")
             elif v == "5":
+                self.model.izmenit("testo", input("Название теста: "), self.view.vvod_chisla("Цена: "))
+            elif v == "6":
                 self.view.pokazat_zakazy(self.model.data["zakazy"])
             elif v == "0":
                 break
