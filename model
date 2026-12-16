@@ -1,11 +1,14 @@
 import asyncio
 import base64
+import json
+import os
 
 
-class PizzaModel:
+class Model:
     def __init__(self):
-        # Пароль 'admin123' в base64
-        self.secret_pass = "YWRtaW4xMjM="
+        # пароль pizza2026
+        self.parol = "cGl6emEyMDI2"
+        self.fail = "baza.json"
 
         self.menu = {
             "Маргарита": 450,
@@ -14,67 +17,120 @@ class PizzaModel:
             "Гавайская": 500
         }
 
-        self.toppings = {
-            "Двойной сыр": 80,
+        self.testo = {
+            "Тонкое тесто": 150,
+            "Традиционное тесто": 180,
+            "Сырный борт": 240
+        }
+
+        self.dops = {
+            "Томатный соус": 40,
+            "Моцарелла": 80,
             "Грибы": 60,
+            "Пепперони": 90,
             "Халапеньо": 50,
             "Бекон": 90
         }
 
-        self.orders_history = []
+        self.zakazy = []
+        self.zagruzit()
 
-    def check_admin_password(self, user_input):
-        # Кодируем ввод пользователя в base64 и сравниваем
-        encoded_bytes = base64.b64encode(user_input.encode("utf-8"))
-        encoded_str = encoded_bytes.decode("utf-8")
-        return encoded_str == self.secret_pass
+    def zagruzit(self):
+        if os.path.exists(self.fail):
+            f = open(self.fail, "r", encoding="utf-8")
+            data = json.load(f)
+            f.close()
+            self.menu = data.get("menu", self.menu)
+            self.testo = data.get("testo", self.testo)
+            self.dops = data.get("dops", self.dops)
+            self.zakazy = data.get("zakazy", [])
+        else:
+            self.sohranit()
 
-    # Генератор для пошаговой сборки пиццы
-    def pizza_steps_generator(self, pizza_name, chosen_toppings):
-        yield f"Раскатываем тесто для пиццы '{pizza_name}'..."
-        yield "Наносим фирменный томатный соус..."
-        yield "Посыпаем моцареллой..."
-        for top in chosen_toppings:
-            yield f"Добавляем топпинг: {top}..."
-        yield "Отправляем в печь!"
+    def sohranit(self):
+        data = {
+            "menu": self.menu,
+            "testo": self.testo,
+            "dops": self.dops,
+            "zakazy": self.zakazy
+        }
+        f = open(self.fail, "w", encoding="utf-8")
+        json.dump(data, f, ensure_ascii=False, indent=4)
+        f.close()
 
-    # Асинхронная функция выпечки
-    async def bake_pizza_async(self, pizza_name, chosen_toppings):
-        for step in self.pizza_steps_generator(pizza_name, chosen_toppings):
-            print(f"  [Кухня] {step}")
+    def proverka_parolya(self, vvod):
+        b = base64.b64encode(vvod.encode("utf-8"))
+        s = b.decode("utf-8")
+        return s == self.parol
+
+    # генератор готовки
+    def shagi_gotovki(self, nazvanie, spisok_dopov, tip_testa=None):
+        if tip_testa:
+            yield "Берем основу: " + tip_testa
+            yield "Готовим авторскую пиццу: " + nazvanie
+        else:
+            yield "Раскатываем тесто для " + nazvanie
+            yield "Мажем томатный соус"
+            yield "Сыпем сыр"
+
+        for d in spisok_dopov:
+            yield "Добавляем: " + d
+        yield "Ставим в печь"
+
+    # асинхронная печка
+    async def pechka(self, nazvanie, spisok_dopov, cena, tip_testa=None):
+        for shag in self.shagi_gotovki(nazvanie, spisok_dopov, tip_testa):
+            print("Кухня:", shag)
             await asyncio.sleep(0.7)
 
-        print("  [Печь] Выпекаем пиццу (подождите 2 секунды)...")
+        print("Печь: пицца выпекается (2 сек)...")
         await asyncio.sleep(2)
-        print(f"  [Готово] Пицца '{pizza_name}' с пылу с жару!")
+        print("Готово! Ваша пицца", nazvanie, "испеклась.")
 
-    # Методы для админки
-    def add_pizza(self, name, price):
-        self.menu[name] = price
+        polnoe_nazvanie = nazvanie
+        if tip_testa:
+            polnoe_nazvanie = f"{nazvanie} ({tip_testa})"
 
-    def remove_pizza(self, name):
-        if name in self.menu:
-            del self.menu[name]
+        noviy_zakaz = {
+            "pizza": polnoe_nazvanie,
+            "dops": spisok_dopov,
+            "cena": cena
+        }
+        self.zakazy.append(noviy_zakaz)
+        self.sohranit()
+
+    def add_pizza(self, nazvanie, cena):
+        self.menu[nazvanie] = cena
+        self.sohranit()
+
+    def del_pizza(self, nazvanie):
+        if nazvanie in self.menu:
+            del self.menu[nazvanie]
+            self.sohranit()
             return True
         return False
 
-    def change_pizza_price(self, name, new_price):
-        if name in self.menu:
-            self.menu[name] = new_price
+    def new_cena_pizza(self, nazvanie, cena):
+        if nazvanie in self.menu:
+            self.menu[nazvanie] = cena
+            self.sohranit()
             return True
         return False
 
-    def add_topping(self, name, price):
-        self.toppings[name] = price
+    def add_dop(self, nazvanie, cena):
+        self.dops[nazvanie] = cena
+        self.sohranit()
 
-    def remove_topping(self, name):
-        if name in self.toppings:
-            del self.toppings[name]
+    def del_dop(self, nazvanie):
+        if nazvanie in self.dops:
+            del self.dops[nazvanie]
+            self.sohranit()
             return True
         return False
 
-    def change_topping_price(self, name, new_price):
-        if name in self.toppings:
-            self.toppings[name] = new_price
+    def new_cena_dop(self, nazvanie, cena):
+        if nazvanie in self.dops:
+            self.dops[nazvanie] = cena
+            self.sohranit()
             return True
         return False
