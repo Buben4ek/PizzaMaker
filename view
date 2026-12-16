@@ -1,61 +1,47 @@
-class ConsoleView:
+class PizzaView:
     def show_main_menu(self):
-        print("\n=== 🍕 PIZZAMAKER ===")
-        print("1. Меню клиента (собрать пиццу)")
-        print("2. Меню администратора")
+        print("\n=== ПИЦЦЕРИЯ 'PYTHON PIZZA' ===")
+        print("1. Посмотреть меню и топпинги")
+        print("2. Собрать и заказать пиццу")
+        print("3. Админ-панель")
         print("0. Выход")
-        return input("Ваш выбор: ").strip()
+        return input("Выберите пункт: ")
 
-    def show_client_menu(self, pizza, total_price):
-        print("\n--- МЕНЮ КЛИЕНТА ---")
-        if pizza:
-            names = [item["name"] for item in pizza]
-            print("Текущая пицца:", ", ".join(names))
-            print(f"Итоговая цена: {total_price} руб.")
+    def show_catalog(self, menu, toppings):
+        print("\n--- НАШИ ПИЦЦЫ ---")
+        if not menu:
+            print("Пицц пока нет :(")
         else:
-            print("Пицца пока пуста.")
+            for i, (name, price) in enumerate(menu.items(), 1):
+                print(f"{i}. {name} — {price} руб.")
 
-        print("\n1. Выбрать основу")
-        print("2. Выбрать соус")
-        print("3. Добавить начинку")
-        print("4. Убрать последний ингредиент")
-        print("5. Оформить заказ")
-        print("0. Назад")
-        return input("Ваш выбор: ").strip()
+        print("\n--- ДОП. ТОППИНГИ ---")
+        if not toppings:
+            print("Топпингов пока нет")
+        else:
+            for i, (name, price) in enumerate(toppings.items(), 1):
+                print(f"{i}. {name} — {price} руб.")
 
     def show_admin_menu(self):
-        print("\n--- ПАНЕЛЬ АДМИНИСТРАТОРА ---")
-        print("1. Показать все ингредиенты")
-        print("2. Добавить новый ингредиент")
-        print("3. Включить / выключить наличие")
-        print("4. История заказов (JSON)")
-        print("0. Назад")
-        return input("Ваш выбор: ").strip()
+        print("\n=== АДМИН-ПАНЕЛЬ ===")
+        print("1. Добавить новую пиццу")
+        print("2. Удалить пиццу")
+        print("3. Изменить цену пиццы")
+        print("4. Добавить новый топпинг")
+        print("5. Удалить топпинг")
+        print("6. Изменить цену топпинга")
+        print("0. Назад в главное меню")
+        return input("Действие админа: ")
 
-    def show_ingredients(self, ingredients_gen, title="ИНГРЕДИЕНТЫ"):
-        items = list(ingredients_gen)
-        print(f"\n--- {title} ---")
-        for item in items:
-            status = "В наличии" if item["available"] else "Нет"
-            print(f"[{item['id']}] {item['name']} ({item['category']}) — {item['price']} руб. ({status})")
-        return items
+    def get_input(self, text):
+        return input(text)
 
-    def show_orders(self, orders_gen):
-        print("\n--- ИСТОРИЯ ЗАКАЗОВ ---")
-        count = 0
-        for order in orders_gen:
-            count += 1
-            print(f"Заказ №{order['id']} | {order['date']} | {order['customer']} | {order['total']} руб.")
-            print("   Состав:", ", ".join(order["items"]))
-        if count == 0:
-            print("Заказов пока нет.")
+    def get_int_input(self, text):
+        while True:
+            val = input(text)
+            if val.isdigit():
+                return int(val)
+            print("Ошибка! Нужно ввести целое число.")
 
-    def ask_text(self, prompt):
-        return input(prompt).strip()
-
-    def ask_number(self, prompt):
-        val = input(prompt).strip()
-        return int(val) if val.isdigit() else None
-
-    def show_message(self, text):
-        print(text)
+    def show_message(self, msg):
+        print(msg)
