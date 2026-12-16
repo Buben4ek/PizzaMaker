@@ -1,22 +1,15 @@
-import os
-import sys
-
-ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if ROOT_DIR not in sys.path:
-    sys.path.insert(0, ROOT_DIR)
-
-from model.database import PizzaDatabase
-from view.console_view import ConsoleView
-from controller.pizza_controller import PizzaController
+import asyncio
+from model import PizzaModel
+from view import PizzaView
+from controller import PizzaController
 
 
-def main():
-    data_path = os.path.join(ROOT_DIR, "data")
-    db = PizzaDatabase(data_dir=data_path)
-    view = ConsoleView()
-    controller = PizzaController(db, view)
-    controller.run()
+async def main():
+    model = PizzaModel()
+    view = PizzaView()
+    controller = PizzaController(model, view)
+    await controller.run()
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
