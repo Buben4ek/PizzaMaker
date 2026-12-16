@@ -6,7 +6,7 @@ import os
 
 class Model:
     def __init__(self):
-        self.parol = "cGl6emEyMDI2"  # pizza2026
+        self.parol = "cGl6emEyMDI2"  # пароль: pizza2026
         self.fail = "baza.json"
         self.data = {
             "menu": {"Маргарита": 450, "Пепперони": 550, "Четыре сыра": 620},
@@ -25,18 +25,24 @@ class Model:
             json.dump(self.data, f, ensure_ascii=False, indent=4)
 
     def proverka_parolya(self, vvod):
-        return base64.b64encode(vvod.encode()).decode() == self.parol
+        kod = base64.b64encode(vvod.encode("utf-8")).decode("utf-8")
+        return kod == self.parol
 
+    # Генератор этапов сборки пиццы
     def shagi_gotovki(self, nazvanie, dops, testo=None):
-        yield f"Основа: {testo}" if testo else f"Тесто для {nazvanie}"
+        if testo:
+            yield f"Берем основу: {testo}"
+        else:
+            yield f"Раскатываем тесто для {nazvanie}"
         for d in dops:
-            yield f"Добавляем: {d}"
+            yield f"Кладем топпинг: {d}"
         yield "Отправляем в печь"
 
+    # Асинхронная печка
     async def pechka(self, nazvanie, dops, cena, testo=None):
         for shag in self.shagi_gotovki(nazvanie, dops, testo):
             print("Кухня:", shag)
-            await asyncio.sleep(0.6)
+            await asyncio.sleep(0.5)
 
         print("Печь: выпекаем (2 сек)...")
         await asyncio.sleep(2)
@@ -46,7 +52,7 @@ class Model:
         self.data["zakazy"].append({"pizza": imya, "dops": dops, "cena": cena})
         self.sohranit()
 
-    def izmenit_bazu(self, razdel, nazvanie, cena=None):
+    def izmenit(self, razdel, nazvanie, cena=None):
         if cena is None:
             if nazvanie in self.data[razdel]:
                 del self.data[razdel][nazvanie]
