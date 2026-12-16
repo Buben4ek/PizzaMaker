@@ -1,15 +1,14 @@
 import asyncio
-from model import PizzaModel
-from view import PizzaView
-from controller import PizzaController
+from model import Model
+from view import View
+from controller import Controller
 
 
 async def main():
-    model = PizzaModel()
-    view = PizzaView()
-    controller = PizzaController(model, view)
-    await controller.run()
+    m = Model()
+    v = View()
+    c = Controller(m, v)
+    await c.start()
 
 
-if __name__ == "__main__":
-    asyncio.run(main())
+asyncio.run(main())
