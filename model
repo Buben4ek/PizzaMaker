@@ -6,131 +6,53 @@ import os
 
 class Model:
     def __init__(self):
-        # пароль pizza2026
-        self.parol = "cGl6emEyMDI2"
+        self.parol = "cGl6emEyMDI2"  # pizza2026
         self.fail = "baza.json"
-
-        self.menu = {
-            "Маргарита": 450,
-            "Пепперони": 550,
-            "Четыре сыра": 620,
-            "Гавайская": 500
+        self.data = {
+            "menu": {"Маргарита": 450, "Пепперони": 550, "Четыре сыра": 620},
+            "testo": {"Тонкое тесто": 150, "Традиционное тесто": 180},
+            "dops": {"Сыр": 80, "Грибы": 60, "Бекон": 90, "Халапеньо": 50},
+            "zakazy": []
         }
-
-        self.testo = {
-            "Тонкое тесто": 150,
-            "Традиционное тесто": 180,
-            "Сырный борт": 240
-        }
-
-        self.dops = {
-            "Томатный соус": 40,
-            "Моцарелла": 80,
-            "Грибы": 60,
-            "Пепперони": 90,
-            "Халапеньо": 50,
-            "Бекон": 90
-        }
-
-        self.zakazy = []
-        self.zagruzit()
-
-    def zagruzit(self):
         if os.path.exists(self.fail):
-            f = open(self.fail, "r", encoding="utf-8")
-            data = json.load(f)
-            f.close()
-            self.menu = data.get("menu", self.menu)
-            self.testo = data.get("testo", self.testo)
-            self.dops = data.get("dops", self.dops)
-            self.zakazy = data.get("zakazy", [])
+            with open(self.fail, "r", encoding="utf-8") as f:
+                self.data = json.load(f)
         else:
             self.sohranit()
 
     def sohranit(self):
-        data = {
-            "menu": self.menu,
-            "testo": self.testo,
-            "dops": self.dops,
-            "zakazy": self.zakazy
-        }
-        f = open(self.fail, "w", encoding="utf-8")
-        json.dump(data, f, ensure_ascii=False, indent=4)
-        f.close()
+        with open(self.fail, "w", encoding="utf-8") as f:
+            json.dump(self.data, f, ensure_ascii=False, indent=4)
 
     def proverka_parolya(self, vvod):
-        b = base64.b64encode(vvod.encode("utf-8"))
-        s = b.decode("utf-8")
-        return s == self.parol
+        return base64.b64encode(vvod.encode()).decode() == self.parol
 
-    # генератор готовки
-    def shagi_gotovki(self, nazvanie, spisok_dopov, tip_testa=None):
-        if tip_testa:
-            yield "Берем основу: " + tip_testa
-            yield "Готовим авторскую пиццу: " + nazvanie
-        else:
-            yield "Раскатываем тесто для " + nazvanie
-            yield "Мажем томатный соус"
-            yield "Сыпем сыр"
+    def shagi_gotovki(self, nazvanie, dops, testo=None):
+        yield f"Основа: {testo}" if testo else f"Тесто для {nazvanie}"
+        for d in dops:
+            yield f"Добавляем: {d}"
+        yield "Отправляем в печь"
 
-        for d in spisok_dopov:
-            yield "Добавляем: " + d
-        yield "Ставим в печь"
-
-    # асинхронная печка
-    async def pechka(self, nazvanie, spisok_dopov, cena, tip_testa=None):
-        for shag in self.shagi_gotovki(nazvanie, spisok_dopov, tip_testa):
+    async def pechka(self, nazvanie, dops, cena, testo=None):
+        for shag in self.shagi_gotovki(nazvanie, dops, testo):
             print("Кухня:", shag)
-            await asyncio.sleep(0.7)
+            await asyncio.sleep(0.6)
 
-        print("Печь: пицца выпекается (2 сек)...")
+        print("Печь: выпекаем (2 сек)...")
         await asyncio.sleep(2)
-        print("Готово! Ваша пицца", nazvanie, "испеклась.")
+        print(f"Готово! Пицца '{nazvanie}' испеклась.")
 
-        polnoe_nazvanie = nazvanie
-        if tip_testa:
-            polnoe_nazvanie = f"{nazvanie} ({tip_testa})"
-
-        noviy_zakaz = {
-            "pizza": polnoe_nazvanie,
-            "dops": spisok_dopov,
-            "cena": cena
-        }
-        self.zakazy.append(noviy_zakaz)
+        imya = f"{nazvanie} ({testo})" if testo else nazvanie
+        self.data["zakazy"].append({"pizza": imya, "dops": dops, "cena": cena})
         self.sohranit()
 
-    def add_pizza(self, nazvanie, cena):
-        self.menu[nazvanie] = cena
+    def izmenit_bazu(self, razdel, nazvanie, cena=None):
+        if cena is None:
+            if nazvanie in self.data[razdel]:
+                del self.data[razdel][nazvanie]
+                self.sohranit()
+                return True
+            return False
+        self.data[razdel][nazvanie] = cena
         self.sohranit()
-
-    def del_pizza(self, nazvanie):
-        if nazvanie in self.menu:
-            del self.menu[nazvanie]
-            self.sohranit()
-            return True
-        return False
-
-    def new_cena_pizza(self, nazvanie, cena):
-        if nazvanie in self.menu:
-            self.menu[nazvanie] = cena
-            self.sohranit()
-            return True
-        return False
-
-    def add_dop(self, nazvanie, cena):
-        self.dops[nazvanie] = cena
-        self.sohranit()
-
-    def del_dop(self, nazvanie):
-        if nazvanie in self.dops:
-            del self.dops[nazvanie]
-            self.sohranit()
-            return True
-        return False
-
-    def new_cena_dop(self, nazvanie, cena):
-        if nazvanie in self.dops:
-            self.dops[nazvanie] = cena
-            self.sohranit()
-            return True
-        return False
+        return True
