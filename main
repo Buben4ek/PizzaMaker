@@ -5,9 +5,7 @@ from controller import Controller
 
 
 async def main():
-    m = Model()
-    v = View()
-    c = Controller(m, v)
+    c = Controller(Model(), View())
     await c.start()
 
 
